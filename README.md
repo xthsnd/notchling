@@ -1,0 +1,83 @@
+# Notchling ✨
+
+> *A tiny creature that moved into your MacBook's notch – and brought Claude with it.*
+
+A smart, playful **Dynamic-Island-style notch app for macOS** with built-in **Claude AI**, live lyrics, a file shelf, focus tools – and **Notchi**, a tiny mascot that reflects everything that's going on.
+
+English by default, Hungarian included (⚙︎ → General → Language).
+
+## Features
+
+**🎵 Music**
+- Detects Apple Music & Spotify: title, artist, artwork, progress
+- Play/pause, skip, seek, volume, copy “now playing”, ask Claude about the song
+- **Live synced lyrics** ([LRCLIB](https://lrclib.net)) – centred in the top bar (or below the notch on notched Macs)
+- Visualizer styles: bars, wave, dots
+- Shazam button and today's listening history
+
+**✨ Claude**
+- Streaming chat in the notch, model picker (Opus 5.5 / Sonnet 5.5 / Haiku 5.5)
+- Personalities (chill, hype, sarcastic, pro, poet, pirate), reply length, custom instructions
+- Tools: music control, search, timers, tasks, weather, calendar, system status, listening stats, mascot emotes
+- Attach images, PDFs, text files – or **ask about your screen**
+- Dictation and global hotkeys
+
+**📥 Shelf** – drop files on the notch, drag them out, AirDrop, ask Claude; clipboard history with pins and Claude actions
+
+**📅 Today / Focus** – weather (Open-Meteo), upcoming events, Mac stats, daily stats, pomodoro timer, task list
+
+**🔔 Pop-ups** – new song, charger & low battery, timer done, event in 5 minutes, break reminders, Claude replies, level-ups
+
+**🐣 Notchi** – moods mirror the app (dancing, thinking, talking, focused, sleeping…), custom name, **color** (from album art or your own), body shape, eye style, unlockable accessories 😎🎀🧢🎧🎉👑😇, XP & levels, pet it!
+
+## Shortcuts
+
+| Keys | Action |
+|---|---|
+| ⌃⌥Space | Claude chat |
+| ⌃⌥N | Open / close the notch |
+| ⌃⌥P | Play / pause |
+| Esc | Close |
+
+## Requirements
+
+- macOS 15+ (notched MacBooks look best; other displays get a virtual notch)
+- Xcode / Swift 6 toolchain
+
+## Build
+
+```bash
+git clone https://github.com/xthsnd/notchling.git
+cd notchling
+./build-app.sh
+open Notchling.app
+```
+
+Notchling lives in the notch and the menu bar (✨), with no Dock icon.
+
+## Claude setup
+
+Notchling uses the [Claude API](https://platform.claude.com). Either:
+
+1. **Sign in without a key:** install the `ant` CLI and run `ant auth login` (Claude Console account), or
+2. **API key:** paste it in ⚙︎ → Claude (stored in the macOS Keychain).
+
+Usage is billed to your Claude Console account.
+
+## Privacy
+
+- Claude only receives what you type or attach, plus a short context line (time, current song). Screenshots are only taken when you press the button.
+- Lyrics: song title/artist/album are sent to LRCLIB (can be turned off).
+- Weather: only the city you enter is sent to Open-Meteo.
+- Clipboard history stays in memory and skips password-manager content (can be turned off).
+- Tasks, shelf, history and settings are stored locally in `UserDefaults`.
+
+## Known limitations
+
+- Shazam (ShazamKit) needs a build signed with an Apple Developer account; ad-hoc builds show an error.
+- Only the Music and Spotify desktop apps are detected (not browser playback).
+- macOS asks again for Screen Recording / Automation permissions after each ad-hoc rebuild.
+
+## License
+
+[MIT](LICENSE)
