@@ -44,12 +44,22 @@ English by default, Hungarian included (⚙︎ → General → Language).
 - macOS 15+ (notched MacBooks look best; other displays get a virtual notch)
 - Xcode / Swift 6 toolchain
 
-## Build
+## Download
+
+Grab **Notchling-x.y.z-macOS.zip** from [Releases](https://github.com/xthsnd/notchling/releases/latest), unzip, and move `Notchling.app` to Applications.
+
+The app is not notarized, so macOS blocks the first launch. Either right-click the app → **Open** → **Open**, or run:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Notchling.app
+```
+
+## Build from source
 
 ```bash
 git clone https://github.com/xthsnd/notchling.git
 cd notchling
-./build-app.sh
+./build-app.sh            # or ./build-app.sh --universal
 open Notchling.app
 ```
 

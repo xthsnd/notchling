@@ -5,3 +5,4 @@ Notchling.app/
 xcuserdata/
 DerivedData/
 .DS_Store
+dist/
