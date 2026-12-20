@@ -65,6 +65,7 @@ const defaults = {
   sounds: true,
   breakMinutes: 0,
   welcomed: false,
+  performance: 'auto' as 'auto' | 'full' | 'lite',
 };
 export type Settings = typeof defaults;
 

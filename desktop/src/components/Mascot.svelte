@@ -15,7 +15,7 @@
 </script>
 
 <button class="mascot {mood}" style="width:{size}px;height:{size}px" onclick={onclick} aria-label="mascot" tabindex="-1">
-  <svg viewBox="0 0 100 100" width={size} height={size}>
+  <svg class="fig" viewBox="0 0 100 100" width={size} height={size}>
     <defs>
       <linearGradient id="g{uid}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="color-mix(in srgb, {color} 70%, white)" style="stop-color: color-mix(in srgb, {color} 70%, white)" />
@@ -27,7 +27,7 @@
       <ellipse class="halo" cx="50" cy="12" rx="22" ry="5" fill="none" stroke="#ffe066" stroke-width="4" />
     {/if}
 
-    <g class="body">
+    <g>
       <rect x={body.x} y={body.y} width={body.w} height={body.h} rx={body.r} fill="url(#g{uid})" />
       <ellipse cx="50" cy={body.y + body.h - 4} rx="26" ry="4" fill="black" opacity=".12" />
 
@@ -122,12 +122,13 @@
 <style>
   .mascot { display: inline-grid; place-items: center; flex: none; padding: 0; }
   svg { overflow: visible; }
-  .body { transform-origin: 50% 90%; animation: breathe 3s ease-in-out infinite; }
-  .dancing .body { animation: dance .5s ease-in-out infinite alternate; }
-  .talking .body { animation: bob .35s ease-in-out infinite alternate; }
-  .love .body, .happy .body { animation: hop .6s ease-in-out 2; }
-  .surprised .body { animation: jump .4s ease-out 1; }
-  .sleeping .body { animation: breathe 4.5s ease-in-out infinite; }
+  /* Whole-figure motion runs on the composited <svg> box: cheap on any GPU. */
+  .fig { transform-origin: 50% 90%; will-change: transform; animation: breathe 3.2s ease-in-out infinite; }
+  .dancing .fig { animation: dance .5s ease-in-out infinite alternate; }
+  .talking .fig { animation: bob .35s ease-in-out infinite alternate; }
+  .love .fig, .happy .fig { animation: hop .6s ease-in-out 2; }
+  .surprised .fig { animation: jump .4s ease-out 1; }
+  .sleeping .fig { animation: breathe 4.5s ease-in-out infinite; }
   .eyes.blink { transform-origin: 50% 53%; animation: blink 4.2s infinite; }
   .talk { transform-origin: 50px 71px; animation: talk .22s ease-in-out infinite alternate; }
   .zzz { animation: zzz 2.4s ease-in-out infinite; }
@@ -136,11 +137,15 @@
   .dots circle:nth-child(3) { animation-delay: .4s; }
   .note { animation: zzz 1.4s ease-in-out infinite; }
   .halo { animation: bob 1.6s ease-in-out infinite alternate; }
+  /* Low-power mode: keep the character alive but stop the always-on idle loops. */
+  :global(.lite) .fig { animation: none; }
+  :global(.lite) .dancing .fig { animation: dance .6s ease-in-out infinite alternate; }
+  :global(.lite) .halo, :global(.lite) .eyes.blink { animation-duration: 6s; }
   @keyframes breathe { 0%,100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .97); } }
-  @keyframes dance { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-6px) rotate(7deg); } }
-  @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
-  @keyframes hop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
-  @keyframes jump { 0% { transform: scale(1); } 40% { transform: scale(1.12) translateY(-6px); } 100% { transform: scale(1); } }
+  @keyframes dance { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-2px) rotate(7deg); } }
+  @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-1.5px); } }
+  @keyframes hop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes jump { 0% { transform: scale(1); } 40% { transform: scale(1.12) translateY(-3px); } 100% { transform: scale(1); } }
   @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
   @keyframes talk { from { transform: scaleY(.4); } to { transform: scaleY(1.1); } }
   @keyframes zzz { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -10px); } }

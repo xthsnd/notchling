@@ -19,7 +19,7 @@
   $effect(() => {
     if (idx < 0 || !lyricBox) return;
     const el = lyricBox.querySelector<HTMLElement>(`[data-i="${idx}"]`);
-    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'center', behavior: document.documentElement.classList.contains('lite') ? 'auto' : 'smooth' });
   });
 
   const control = (action: string) => invoke('media_control', { action });

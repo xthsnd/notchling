@@ -6,7 +6,7 @@
   import { Spring } from 'svelte/motion';
   import { slide } from 'svelte/transition';
   import Icon, { type IconName } from './components/Icon.svelte';
-  import { blurScale, sendPill, receivePill } from './lib/motion';
+  import { blurScale, sendPill, receivePill, perfFlags, detectLowEnd } from './lib/motion';
   import Mascot from './components/Mascot.svelte';
   import Visualizer from './components/Visualizer.svelte';
   import Home from './components/Home.svelte';
@@ -35,8 +35,26 @@
 
   const measure = (() => {
     const c = document.createElement('canvas').getContext('2d')!;
-    return (s: string) => { c.font = '600 12.5px "Inter Variable", system-ui, sans-serif'; return c.measureText(s).width; };
+    const cache = new Map<string, number>();
+    return (s: string) => {
+      let w = cache.get(s);
+      if (w === undefined) {
+        c.font = '600 12.5px "Inter Variable", system-ui, sans-serif';
+        w = c.measureText(s).width;
+        if (cache.size > 300) cache.clear();
+        cache.set(s, w);
+      }
+      return w;
+    };
   })();
+
+  // Low-power mode: auto-detected on weak machines, or chosen in Settings.
+  const lowEnd = detectLowEnd();
+  $effect(() => {
+    const lite = settings.performance === 'lite' || (settings.performance === 'auto' && lowEnd);
+    perfFlags.lite = lite;
+    document.documentElement.classList.toggle('lite', lite);
+  });
 
   const size = $derived.by(() => {
     if (ui.open) return { w: 700, h: 410 };
@@ -49,7 +67,7 @@
   const radius = $derived(ui.open ? 28 : ui.peek ? 24 : 15);
   // Hovering the closed island makes it "breathe out" a little, like the Mac notch.
   const grow = $derived(!ui.open && !ui.peek && ui.hover ? { w: 18, h: 5 } : { w: 0, h: 0 });
-  const shape = new Spring({ w: 180, h: 30, r: 15 }, { stiffness: 0.13, damping: 0.62 });
+  const shape = new Spring({ w: 180, h: 30, r: 15 }, { stiffness: 0.13, damping: 0.62, precision: 0.3 });
   $effect(() => {
     shape.target = { w: size.w + grow.w, h: size.h + grow.h, r: radius };
   });
@@ -152,7 +170,14 @@
       else if (e.payload.type === 'enter' || e.payload.type === 'over') ui.hover = true;
     }));
 
-    const t = setInterval(tick, 250);
+    // Adaptive clock: 4×/s only while something on screen needs it (lyrics, timer, open panel), else 1×/s.
+    let t: ReturnType<typeof setTimeout>;
+    const loop = () => {
+      tick();
+      const busy = ui.open || timer.endAt > 0 || (ui.media?.playing && settings.lyricsEnabled && settings.liveLyrics && lyrics.status === 'synced');
+      t = setTimeout(loop, busy ? 250 : 1000);
+    };
+    loop();
     const slow = setInterval(() => {
       if (settings.weatherCity) refreshWeather(settings.weatherCity, settings.tempUnit);
       if (settings.breakMinutes > 0 && ++breakCounter >= settings.breakMinutes) {
@@ -171,7 +196,7 @@
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && ui.open) close(); };
     window.addEventListener('keydown', onKey);
     return () => {
-      clearInterval(t); clearInterval(slow);
+      clearTimeout(t); clearInterval(slow);
       window.removeEventListener('keydown', onKey);
       unsubs.forEach((u) => u.then((f) => f()));
     };

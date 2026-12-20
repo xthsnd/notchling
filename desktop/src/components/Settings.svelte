@@ -4,7 +4,8 @@
   import { onMount } from 'svelte';
   import Mascot from './Mascot.svelte';
   import Icon, { type IconName } from './Icon.svelte';
-  import { blurScale } from '../lib/motion';
+  import { blurScale, detectLowEnd } from '../lib/motion';
+  const lowEnd = detectLowEnd();
   import { loc, setLang, tr } from '../lib/i18n.svelte';
   import { chat, refreshAuth } from '../lib/claude.svelte';
   import { loadLyrics } from '../lib/lyrics.svelte';
@@ -172,6 +173,15 @@
             <option value={0}>{tr('Off', 'Ki')}</option><option value={30}>30 min</option><option value={45}>45 min</option><option value={60}>60 min</option><option value={90}>90 min</option>
           </select>
         </label>
+        <div class="line"><span>{tr('Performance', 'Teljesítmény')}</span>
+          <div class="seg">
+            <button class:on={settings.performance === 'auto'} onclick={() => (settings.performance = 'auto')}>{tr('Auto', 'Auto')}</button>
+            <button class:on={settings.performance === 'full'} onclick={() => (settings.performance = 'full')}>{tr('Smooth', 'Sima')}</button>
+            <button class:on={settings.performance === 'lite'} onclick={() => (settings.performance = 'lite')}>{tr('Battery saver', 'Takarékos')}</button>
+          </div>
+        </div>
+        <div class="tiny faint">{tr(`Battery saver turns off blur effects, shadows and idle animations. Auto picks it on weaker PCs (this one: ${lowEnd ? 'weaker' : 'fast enough'}).`,
+          `A takarékos mód kikapcsolja az elmosást, az árnyékokat és az üresjárati animációkat. Az Auto gyengébb gépen ezt választja (ez a gép: ${lowEnd ? 'gyengébb' : 'elég erős'}).`)}</div>
         <label class="line"><span>{tr('Clipboard history', 'Vágólap-előzmények')}</span><input type="checkbox" class="toggle" bind:checked={settings.clipboardHistory} /></label>
         <label class="line"><span>{tr('Sounds', 'Hangok')}</span><input type="checkbox" class="toggle" bind:checked={settings.sounds} /></label>
         <label class="line"><span>{tr('Launch at login', 'Indítás bejelentkezéskor')}</span><input type="checkbox" class="toggle" checked={autostart} onchange={toggleAutostart} /></label>

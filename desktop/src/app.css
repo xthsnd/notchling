@@ -55,3 +55,10 @@ button:active:not(:disabled) { transform: scale(.9); }
 .seg { display: inline-flex; background: rgba(255,255,255,.08); border-radius: 8px; padding: 2px; gap: 2px; }
 .seg button { padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,.7); }
 .seg button.on { background: rgba(255,255,255,.2); color: #fff; }
+
+/* ---------- Battery saver / low-end mode ---------- */
+.lite *, .lite *::before, .lite *::after { box-shadow: none !important; }
+.lite .line { filter: none !important; }
+.lite .middle.fade-edges { mask-image: none !important; }
+.lite .chips .chip { animation: none !important; }
+.lite .lyric-box { mask-image: none !important; }

@@ -163,16 +163,26 @@ fn place_window(app: &AppHandle) {
 }
 
 /// Makes the window click-through except over the island, and reports hover.
+/// Polls fast only while the cursor is near the island; far away it idles at 8 Hz.
 fn hover_loop(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last: Option<bool> = None;
         let mut tracking = true;
+        // Window position and DPI rarely change: refresh them about once a second, not every tick.
+        let mut geom: Option<(f64, f64, f64)> = None;
+        let mut geom_age = 0u32;
+        let mut near = true;
         loop {
-            std::thread::sleep(Duration::from_millis(33));
+            std::thread::sleep(Duration::from_millis(if near { 33 } else { 120 }));
             let Some(win) = app.get_webview_window("main") else { continue };
-            let rect = *app.state::<Shared>().hit.lock().unwrap();
-            let cursor = app.cursor_position();
-            let (Ok(cursor), Ok(pos), Ok(scale)) = (cursor, win.outer_position(), win.scale_factor()) else {
+            geom_age += 1;
+            if geom.is_none() || geom_age > 25 {
+                geom_age = 0;
+                if let (Ok(pos), Ok(scale)) = (win.outer_position(), win.scale_factor()) {
+                    geom = Some((pos.x as f64, pos.y as f64, scale));
+                }
+            }
+            let (Ok(cursor), Some((wx, wy, scale))) = (app.cursor_position(), geom) else {
                 // No global cursor (e.g. some Wayland sessions): keep the window interactive
                 // and let the web UI use normal mouse events.
                 if tracking {
@@ -180,11 +190,14 @@ fn hover_loop(app: AppHandle) {
                     let _ = win.set_ignore_cursor_events(false);
                     let _ = app.emit("tracking", false);
                 }
+                std::thread::sleep(Duration::from_millis(500));
                 continue;
             };
-            let lx = (cursor.x - pos.x as f64) / scale;
-            let ly = (cursor.y - pos.y as f64) / scale;
+            let rect = *app.state::<Shared>().hit.lock().unwrap();
+            let lx = (cursor.x - wx) / scale;
+            let ly = (cursor.y - wy) / scale;
             let inside = lx >= rect.x && lx <= rect.x + rect.w && ly >= rect.y - 2.0 && ly <= rect.y + rect.h;
+            near = inside || (lx > rect.x - 160.0 && lx < rect.x + rect.w + 160.0 && ly < rect.y + rect.h + 140.0);
             if last != Some(inside) {
                 let _ = win.set_ignore_cursor_events(!inside);
                 let _ = app.emit("hover", inside);
@@ -194,30 +207,54 @@ fn hover_loop(app: AppHandle) {
     });
 }
 
+/// Sends media state to the UI only when something actually changed. The UI moves the
+/// progress bar on its own from `sampled_at`, so steady playback costs no IPC at all.
 fn media_loop(app: AppHandle) {
     std::thread::spawn(move || {
         media::init_thread();
         let mut last_key = String::new();
+        let mut last_sent: Option<media::MediaInfo> = None;
+        let mut quiet = 0u32;
         loop {
             let info = media::snapshot();
             let key = info.as_ref().map(|i| format!("{}|{}|{}", i.title, i.artist, i.album)).unwrap_or_default();
-            let _ = app.emit("media", &info);
+            let changed = match (&info, &last_sent) {
+                (None, None) => false,
+                (Some(a), Some(b)) => {
+                    let expected = b.position + if b.playing { (a.sampled_at - b.sampled_at) / 1000.0 } else { 0.0 };
+                    a.playing != b.playing
+                        || a.title != b.title
+                        || a.artist != b.artist
+                        || (a.duration - b.duration).abs() > 0.5
+                        || (a.position - expected).abs() > 1.5
+                        || a.source != b.source
+                }
+                _ => true,
+            };
+            quiet += 1;
+            if changed || quiet >= 15 {
+                quiet = 0;
+                let _ = app.emit("media", &info);
+                last_sent = info.clone();
+            }
             if key != last_key {
                 last_key = key;
                 if info.is_some() {
                     let _ = app.emit("media-art", media::artwork());
                 }
             }
-            std::thread::sleep(Duration::from_millis(1000));
+            // Nothing playing: check less often.
+            let idle = info.as_ref().map_or(true, |i| !i.playing);
+            std::thread::sleep(Duration::from_millis(if idle { 2000 } else { 1000 }));
         }
     });
 }
 
 fn clipboard_loop(app: AppHandle) {
     std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_millis(800));
+        std::thread::sleep(Duration::from_millis(1000));
         let Ok(text) = app.clipboard().read_text() else { continue };
-        if text.trim().is_empty() {
+        if text.trim().is_empty() || text.len() > 200_000 {
             continue;
         }
         let state = app.state::<Shared>();
