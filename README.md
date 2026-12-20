@@ -54,7 +54,24 @@ The app is not notarized, so macOS blocks the first launch. Either right-click t
 xattr -dr com.apple.quarantine /Applications/Notchling.app
 ```
 
-## Build from source
+## Windows & Linux
+
+A cross-platform version lives in [`desktop/`](desktop) (Tauri 2: Rust + Svelte). Instead of the notch it shows a floating **island** at the top centre of the screen, with the same Notchi, live lyrics, Claude, shelf, clipboard history, focus timer, tasks and weather.
+
+- **Windows 10/11:** download the `.exe` (or `.msi`) installer from [Releases](https://github.com/xthsnd/notchling/releases/latest). Music works with anything that shows up in the Windows media flyout (Spotify, browsers, Media Player, …). SmartScreen may warn on first run because the installer is not code-signed: *More info → Run anyway*.
+- **Linux:** `.AppImage`, `.deb` or `.rpm` from Releases. Music works with any MPRIS player. On GNOME Wayland the island can't pin itself to the top of the screen; X11 and KDE are fine.
+- Shortcuts: **Ctrl+Alt+Space** Claude · **Ctrl+Alt+N** open/close · **Ctrl+Alt+P** play/pause.
+- Not available there: Shazam and calendar.
+
+Build it yourself:
+
+```bash
+cd desktop
+npm install
+npm run tauri build
+```
+
+## Build from source (macOS)
 
 ```bash
 git clone https://github.com/xthsnd/notchling.git
