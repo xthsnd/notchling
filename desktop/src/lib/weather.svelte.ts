@@ -1,3 +1,4 @@
+import type { IconName } from '../components/Icon.svelte';
 // Weather from Open-Meteo (free, no key). Only the city name you type is sent.
 import { tr } from './i18n.svelte';
 
@@ -48,18 +49,17 @@ export async function refreshWeather(city: string, unit: 'c' | 'f', force = fals
   }
 }
 
-export function weatherIcon(code: number): string {
-  if (code === 0) return '☀️';
-  if (code <= 2) return '🌤️';
-  if (code === 3) return '☁️';
-  if (code === 45 || code === 48) return '🌫️';
-  if (code >= 51 && code <= 57) return '🌦️';
-  if (code >= 61 && code <= 67) return '🌧️';
-  if (code >= 71 && code <= 77) return '🌨️';
-  if (code >= 80 && code <= 82) return '🌧️';
-  if (code >= 85 && code <= 86) return '❄️';
-  if (code >= 95) return '⛈️';
-  return '🌡️';
+export function weatherIcon(code: number): { name: IconName; color: string } {
+  if (code === 0) return { name: 'sun', color: '#ffd43b' };
+  if (code <= 2) return { name: 'cloudSun', color: '#ffe066' };
+  if (code === 3) return { name: 'cloud', color: '#ced4da' };
+  if (code === 45 || code === 48) return { name: 'fog', color: '#adb5bd' };
+  if (code >= 51 && code <= 57) return { name: 'drizzle', color: '#74c0fc' };
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return { name: 'rain', color: '#4dabf7' };
+  if (code >= 71 && code <= 77) return { name: 'snow', color: '#e7f5ff' };
+  if (code >= 85 && code <= 86) return { name: 'snowflake', color: '#e7f5ff' };
+  if (code >= 95) return { name: 'storm', color: '#ffd43b' };
+  return { name: 'thermometer', color: '#ff8787' };
 }
 
 export function weatherText(code: number): string {

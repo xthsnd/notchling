@@ -19,7 +19,8 @@ export interface Task { id: string; text: string; done: boolean; doneAt?: number
 export interface ShelfFile { path: string; name: string; size: number }
 export interface Clip { id: string; text: string; pinned: boolean; at: number }
 export type PeekKind = 'track' | 'timer' | 'claude' | 'info' | 'levelUp' | 'break';
-export interface Peek { kind: PeekKind; title: string; subtitle?: string; icon?: string }
+import type { IconName } from '../components/Icon.svelte';
+export interface Peek { kind: PeekKind; title: string; subtitle?: string; icon?: IconName }
 
 export const ACCESSORIES: { id: Accessory; level: number; en: string; hu: string }[] = [
   { id: 'none', level: 1, en: 'None', hu: 'Semmi' },
@@ -163,7 +164,7 @@ export function reward(xp: number) {
       kind: 'levelUp',
       title: tr(`Level ${level()}!`, `${level()}. szint!`),
       subtitle: unlocked ? tr(`Unlocked: ${unlocked.en}`, `Feloldva: ${unlocked.hu}`) : tr('Keep it up!', 'Csak így tovább!'),
-      icon: '⭐',
+      icon: 'star',
     }, 4);
   }
 }
@@ -173,7 +174,7 @@ export function pet() {
   flash(Math.random() < 0.5 ? 'love' : 'happy', 1.5);
   const lines = [
     tr('Hehe, that tickles!', 'Hihi, ez csikis!'),
-    tr('More pets please 🥺', 'Még simit kérek 🥺'),
+    tr('More pets please', 'Még simit kérek'),
     tr('You are my favourite human.', 'Te vagy a kedvenc emberem.'),
     tr('*happy wiggle*', '*boldog izgés*'),
     tr('Purr… wait, I am not a cat.', 'Dorombolás… várj, nem vagyok macska.'),

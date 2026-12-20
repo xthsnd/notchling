@@ -7,6 +7,7 @@ import {
   timerActive, timerRemaining, formatTime, ui, type Mood,
 } from './store.svelte';
 import { weather, weatherSummary, refreshWeather } from './weather.svelte';
+import type { IconName } from '../components/Icon.svelte';
 
 export interface Attachment { name: string; mime: string; base64: string; size: number }
 export interface ViewMessage { id: string; role: 'user' | 'assistant'; text: string; attachments?: string[]; error?: boolean; tools?: string[] }
@@ -153,13 +154,17 @@ async function runTool(name: string, input: any): Promise<string> {
   return 'Unknown tool.';
 }
 
-const toolLabel = (name: string) => ({
-  control_music: tr('🎵 music', '🎵 zene'), get_now_playing: tr('🎵 now playing', '🎵 most szól'),
-  set_timer: tr('⏱ timer', '⏱ időzítő'), add_task: tr('✅ task added', '✅ új feladat'),
-  complete_task: tr('✅ task done', '✅ feladat kész'), get_tasks: tr('📋 tasks', '📋 feladatok'),
-  get_weather: tr('🌤 weather', '🌤 időjárás'), get_system_status: tr('💻 system', '💻 rendszer'),
-  notchi_emote: '✨',
-} as Record<string, string>)[name] ?? name;
+export const TOOL_INFO: Record<string, { icon: IconName; en: string; hu: string }> = {
+  control_music: { icon: 'music', en: 'Music', hu: 'Zene' },
+  get_now_playing: { icon: 'music', en: 'Now playing', hu: 'Most szól' },
+  set_timer: { icon: 'timer', en: 'Timer', hu: 'Időzítő' },
+  add_task: { icon: 'plus', en: 'Task added', hu: 'Új feladat' },
+  complete_task: { icon: 'done', en: 'Task done', hu: 'Feladat kész' },
+  get_tasks: { icon: 'tasks', en: 'Tasks', hu: 'Feladatok' },
+  get_weather: { icon: 'cloudSun', en: 'Weather', hu: 'Időjárás' },
+  get_system_status: { icon: 'cpu', en: 'System', hu: 'Rendszer' },
+  notchi_emote: { icon: 'sparkles', en: 'Emote', hu: 'Érzelem' },
+};
 
 // ---------- sending ----------
 function attachmentBlock(a: Attachment): any {
@@ -200,8 +205,8 @@ export async function send(text: string) {
   chat.error = '';
   const client = await makeClient();
   if (!client) {
-    chat.error = tr('Claude is not set up yet: add an API key in ⚙︎ Settings → Claude, or run “ant auth login”.',
-      'Claude még nincs beállítva: adj meg API kulcsot a ⚙︎ Beállítások → Claude részben, vagy futtasd: „ant auth login”.');
+    chat.error = tr('Claude is not set up yet: add an API key in Settings → Claude, or run “ant auth login”.',
+      'Claude még nincs beállítva: adj meg API kulcsot a Beállítások → Claude részben, vagy futtasd: „ant auth login”.');
     return;
   }
 
@@ -256,7 +261,7 @@ export async function send(text: string) {
           continue;
         }
         try {
-          r.tools!.push(toolLabel(u.name));
+          r.tools!.push(u.name);
           results.push({ type: 'tool_result', tool_use_id: u.id, content: await runTool(u.name, u.input) });
         } catch (e) {
           results.push({ type: 'tool_result', tool_use_id: u.id, is_error: true, content: String(e) });
@@ -268,7 +273,7 @@ export async function send(text: string) {
     r.text = r.text.trim();
     reward(1);
     if (!ui.open || ui.tab !== 'claude') {
-      showPeek({ kind: 'claude', title: settings.name, subtitle: r.text.slice(0, 120), icon: '✨' }, 5);
+      showPeek({ kind: 'claude', title: settings.name, subtitle: r.text.slice(0, 120), icon: 'sparkles' }, 5);
     }
   } catch (e: any) {
     chat.streaming = false;

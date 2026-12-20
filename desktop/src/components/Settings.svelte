@@ -3,6 +3,8 @@
   import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
   import { onMount } from 'svelte';
   import Mascot from './Mascot.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
+  import { blurScale } from '../lib/motion';
   import { loc, setLang, tr } from '../lib/i18n.svelte';
   import { chat, refreshAuth } from '../lib/claude.svelte';
   import { loadLyrics } from '../lib/lyrics.svelte';
@@ -24,15 +26,15 @@
     refreshAuth();
   });
 
-  const sections = $derived([
-    ['😊', settings.name], ['✨', 'Claude'], ['🎵', tr('Music', 'Zene')], ['⚙️', tr('General', 'Általános')],
+  const sections = $derived<[IconName, string][]>([
+    ['smile', settings.name], ['sparkles', 'Claude'], ['music', tr('Music', 'Zene')], ['settings', tr('General', 'Általános')],
   ]);
   const shapes: [Shape, string, string][] = [['blob', 'Blob', 'Paca'], ['round', 'Round', 'Kerek'], ['boxy', 'Boxy', 'Kockás']];
   const eyeStyles: [Eyes, string, string][] = [['classic', 'Classic', 'Klasszikus'], ['cute', 'Cute', 'Cuki'], ['dot', 'Dot', 'Pötty']];
   const vizStyles: [Visualizer, string, string][] = [['bars', 'Bars', 'Oszlop'], ['wave', 'Wave', 'Hullám'], ['dots', 'Dots', 'Pötty']];
   const personalities: [Personality, string, string][] = [
-    ['chill', 'Chill 😌', 'Laza 😌'], ['hype', 'Hype 🔥', 'Pörgős 🔥'], ['sarcastic', 'Sarcastic 😏', 'Szarkasztikus 😏'],
-    ['pro', 'Pro 💼', 'Profi 💼'], ['poet', 'Poet 🪶', 'Költő 🪶'], ['pirate', 'Pirate 🏴‍☠️', 'Kalóz 🏴‍☠️'],
+    ['chill', 'Chill', 'Laza'], ['hype', 'Hype', 'Pörgős'], ['sarcastic', 'Sarcastic', 'Szarkasztikus'],
+    ['pro', 'Pro', 'Profi'], ['poet', 'Poet', 'Költő'], ['pirate', 'Pirate', 'Kalóz'],
   ];
   const lengths: [ReplyLength, string, string][] = [['short', 'Short', 'Rövid'], ['normal', 'Normal', 'Közepes'], ['detailed', 'Detailed', 'Részletes']];
 
@@ -55,8 +57,8 @@
     try { autostart ? await disable() : await enable(); autostart = await isEnabled(); } catch { /* ignore */ }
   }
   const authLabel = $derived(
-    chat.auth === 'key' ? tr('API key ✓', 'API kulcs ✓')
-    : chat.auth === 'ant' ? tr('Signed in with ant ✓', 'ant bejelentkezés ✓')
+    chat.auth === 'key' ? tr('API key', 'API kulcs')
+    : chat.auth === 'ant' ? tr('Signed in with ant', 'ant bejelentkezés')
     : chat.auth === 'none' ? tr('Not set up', 'Nincs beállítva') : '…',
   );
 </script>
@@ -64,13 +66,17 @@
 <div class="settings">
   <nav>
     {#each sections as [icon, label], i}
-      <button class:on={section === i} onclick={() => (section = i)}><span>{icon}</span> {label}</button>
+      <button class:on={section === i} onclick={() => (section = i)}>
+        {#if section === i}<span class="nav-pill" in:blurScale={{ scale: 0.9, duration: 220 }}></span>{/if}
+        <Icon name={icon} size={14} /> <span class="ellipsis">{label}</span>
+      </button>
     {/each}
     <div class="grow"></div>
     <div class="tiny faint" style="padding-left:10px">Notchling 3.0</div>
   </nav>
 
   <div class="content">
+    {#key section}<div in:blurScale={{ y: 8, blur: 6, scale: 0.99, duration: 260 }}>
     {#if section === 0}
       <div class="row" style="align-items:flex-start;gap:18px">
         <div class="col" style="align-items:center;width:100px">
@@ -98,7 +104,7 @@
           <label class="line"><span>{tr('Accessory', 'Kiegészítő')}</span>
             <select bind:value={settings.accessory} style="width:180px">
               {#each ACCESSORIES as a}
-                <option value={a.id} disabled={level() < a.level}>{level() >= a.level ? tr(a.en, a.hu) : `🔒 ${tr(a.en, a.hu)} (Lvl ${a.level})`}</option>
+                <option value={a.id} disabled={level() < a.level}>{level() >= a.level ? tr(a.en, a.hu) : `${tr(a.en, a.hu)} — ${tr('unlocks at level', 'feloldás:')} ${a.level}`}</option>
               {/each}
             </select>
           </label>
@@ -107,7 +113,8 @@
       </div>
     {:else if section === 1}
       <div class="col" style="gap:9px">
-        <div class="line"><span>{tr('Access', 'Hozzáférés')}</span><b class="small">{authLabel}</b></div>
+        <div class="line"><span>{tr('Access', 'Hozzáférés')}</span>
+          <b class="small status" class:ok={chat.auth === 'key' || chat.auth === 'ant'}>{#if chat.auth === 'key' || chat.auth === 'ant'}<Icon name="done" size={12} />{/if}{authLabel}</b></div>
         <div class="row">
           <input class="grow" type="password" bind:value={keyDraft} placeholder={tr('API key (sk-ant-…)', 'API kulcs (sk-ant-…)')} />
           <button class="chip" onclick={saveKey} disabled={!keyDraft.trim()}>{tr('Save', 'Mentés')}</button>
@@ -171,19 +178,25 @@
         <div class="tiny faint">{tr('Shortcuts: Ctrl+Alt+Space Claude · Ctrl+Alt+N open/close · Ctrl+Alt+P play/pause · Esc close',
           'Gyorsbillentyűk: Ctrl+Alt+Space Claude · Ctrl+Alt+N nyit/zár · Ctrl+Alt+P lejátszás/szünet · Esc bezár')}</div>
         <div class="row" style="justify-content:space-between">
-          <button class="chip" onclick={() => (settings.xp = 0)}>{tr(`Reset ${settings.name}'s XP`, `${settings.name} XP nullázása`)}</button>
-          <button class="chip" onclick={() => invoke('quit')}>{tr('Quit Notchling', 'Kilépés')}</button>
+          <button class="chip" onclick={() => (settings.xp = 0)}><Icon name="reset" size={11} /> {tr(`Reset ${settings.name}'s XP`, `${settings.name} XP nullázása`)}</button>
+          <button class="chip" onclick={() => invoke('quit')}><Icon name="power" size={11} /> {tr('Quit Notchling', 'Kilépés')}</button>
         </div>
       </div>
     {/if}
+    </div>{/key}
   </div>
 </div>
 
 <style>
   .settings { display: flex; gap: 14px; height: 100%; }
   nav { width: 130px; display: flex; flex-direction: column; gap: 2px; }
-  nav button { text-align: left; padding: 6px 10px; border-radius: 8px; font-weight: 600; font-size: 11.5px; }
-  nav button.on { background: rgba(255,255,255,.14); }
+  nav button { position: relative; isolation: isolate; display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 10px; border-radius: 9px; font-weight: 600; font-size: 11.5px; color: rgba(255,255,255,.7); }
+  nav button.on { color: #fff; }
+  .nav-pill { position: absolute; inset: 0; border-radius: 9px; background: rgba(255,255,255,.14); z-index: -1; }
+  .status { display: inline-flex; align-items: center; gap: 5px; color: #ffb86b; }
+  .status.ok { color: #69db7c; }
+  .swatch { transition: transform .25s cubic-bezier(.34,1.56,.64,1), outline-color .2s; }
+  .swatch:hover { transform: scale(1.15); }
   nav button:hover { background: rgba(255,255,255,.08); }
   .content { flex: 1; overflow-y: auto; padding-right: 6px; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
