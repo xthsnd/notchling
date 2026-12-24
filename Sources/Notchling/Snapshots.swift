@@ -6,6 +6,16 @@ import SwiftUI
 enum Snapshots {
     static func run(into dir: String) {
         Task {
+            if let image = ProcessInfo.processInfo.environment["OCR_IMAGE"] {
+                TextGrab.warmUp()
+                while !TextGrab.isWarm { try? await Task.sleep(for: .seconds(0.5)) }
+                for _ in 0..<2 {
+                    let start = Date()
+                    let text = await Task.detached { TextGrab.recognize(URL(fileURLWithPath: image)) }.value
+                    print("OCR", Date().timeIntervalSince(start), text.replacingOccurrences(of: "\n", with: " | "))
+                }
+                exit(0)
+            }
             let model = NotchModel()
             model.persona.sounds = false
             model.hasNotch = ProcessInfo.processInfo.environment["NOTCH"] != nil

@@ -256,14 +256,18 @@ enum TextGrab {
         }
     }
 
-    static func recognize(_ url: URL) -> String { recognize(VNImageRequestHandler(url: url)) }
+    static func recognize(_ url: URL) -> String {
+        // The simpler built-in recognizer needs no model, so it still works if the accurate one can't load.
+        let text = recognize(VNImageRequestHandler(url: url))
+        return text.isEmpty ? recognize(VNImageRequestHandler(url: url), level: .fast) : text
+    }
 
-    private static func recognize(_ handler: VNImageRequestHandler) -> String {
+    private static func recognize(_ handler: VNImageRequestHandler, level: VNRequestTextRecognitionLevel = .accurate) -> String {
         let req = VNRecognizeTextRequest()
-        req.recognitionLevel = .accurate
-        req.usesLanguageCorrection = true
+        req.recognitionLevel = level
+        req.usesLanguageCorrection = false  // it strips accents from languages it does not know well
         req.automaticallyDetectsLanguage = true
-        try? handler.perform([req])
+        do { try handler.perform([req]) } catch { NSLog("Notchling text recognition: %@", "\(error)") }
         return (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
     }
 }
