@@ -20,7 +20,10 @@ enum Mood: Equatable {
 }
 
 enum NotchTab: Hashable, CaseIterable {
-    case home, claude, shelf, tools, settings
+    case home, claude, shelf, tools, toolbox, settings
+
+    /// Tabs with text fields need keyboard focus.
+    var needsKeyboard: Bool { self != .home && self != .shelf }
 
     @MainActor var title: String {
         switch self {
@@ -28,6 +31,7 @@ enum NotchTab: Hashable, CaseIterable {
         case .claude: "Claude"
         case .shelf: tr("Shelf", "Polc")
         case .tools: tr("Today", "Ma")
+        case .toolbox: tr("Tools", "Eszköztár")
         case .settings: tr("Settings", "Beállítás")
         }
     }
@@ -37,7 +41,8 @@ enum NotchTab: Hashable, CaseIterable {
         case .home: "music.note"
         case .claude: "sparkles"
         case .shelf: "tray.full"
-        case .tools: "square.grid.2x2"
+        case .tools: "calendar"
+        case .toolbox: "square.grid.2x2"
         case .settings: "gearshape"
         }
     }
@@ -54,16 +59,27 @@ struct Peek: Equatable {
         case levelUp(Int)
         case event(String, Date)
         case reminder(String)
+        case remind(String)
+        case water(Int, Int)
         case screenshot(URL, Bool)  // file, copied to clipboard
     }
     let id = UUID()
     let kind: Kind
+
+    /// Pop-ups with a button stay put while the cursor travels to it.
+    var hasButton: Bool {
+        switch kind {
+        case .remind, .water: true
+        default: false
+        }
+    }
+    var reminderText: String? { if case .remind(let t) = kind { t } else { nil } }
 }
 
 @Observable @MainActor
 final class NotchModel {
     var isOpen = false
-    var tab: NotchTab = .home { didSet { if isOpen && (tab == .claude || tab == .settings || tab == .tools) { requestKey?() } } }
+    var tab: NotchTab = .home { didSet { if isOpen && tab.needsKeyboard { requestKey?() } } }
     var pinned = false
     var notchSize = CGSize(width: 200, height: 32)
     var clock = Date()
@@ -88,6 +104,7 @@ final class NotchModel {
     let dictation = Dictation()
     let weather = WeatherModel()
     let screenshots = ScreenshotWatcher()
+    let toolbox = ToolboxModel()
 
     private var transientMood: Mood?
     @ObservationIgnored private var flashToken = UUID()
@@ -166,6 +183,14 @@ final class NotchModel {
     var currentSize: CGSize { isOpen ? openSize : closedSize }
 
     init() {
+        toolbox.app = self
+        toolbox.reminders.onDue = { [weak self] item in
+            guard let self else { return }
+            if persona.sounds { NSSound(named: "Glass")?.play() }
+            flash(.happy, for: 3)
+            say(item.text, seconds: 8)
+            showPeek(.remind(item.text), seconds: 10)
+        }
         chat.systemPromptProvider = { [weak self] in self?.systemPrompt ?? "" }
         chat.modelProvider = { [persona] in persona.model.rawValue }
         chat.contextProvider = { [music] in
@@ -232,7 +257,7 @@ final class NotchModel {
         Personality: \(persona.personality.prompt)
         \(lang)
         Every user message starts with a [Context: …] line (time, current music) that the user did not type; use it when relevant.
-        You have tools: control music, search music, start timers, manage the user's tasks, read system status, calendar, weather and today's listening history, and animate yourself (notchi_emote).
+        You have tools: control music, search music, start timers, set reminders at a time, manage the user's tasks and notes, keep the Mac awake, read system status, calendar, weather and today's listening history, and animate yourself (notchi_emote).
         When the user clearly asks for something a tool can do, use it, then confirm in one sentence. Feel free to react with notchi_emote now and then when it fits the mood.
         Don't make up facts; if you're unsure (e.g. details about a song), say so.
         """
@@ -274,7 +299,8 @@ final class NotchModel {
     }
 
     func showPeek(_ kind: Peek.Kind, seconds: Double = 3.8) {
-        guard !isOpen else { return }
+        // Reminders are never dropped: they also show as a banner in the open panel.
+        if isOpen { guard case .remind = kind else { return } }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) { peek = Peek(kind: kind) }
         let token = UUID()
         peekToken = token
@@ -308,6 +334,8 @@ final class NotchModel {
         // Safety net: make sure the current song's lyrics are loaded.
         if lyrics.enabled, lyrics.state == .idle || lyrics.state == .off, music.track != nil { lyrics.load(music.track) }
         clipboard.poll()
+        if peek == nil { toolbox.reminders.tick() }
+        toolbox.awake.tick()
     }
 
     func tickSlow() {
@@ -361,9 +389,12 @@ final class NotchModel {
                 break
             }
         } else if system.onAC { lastBatteryAlert = 101 }
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        if toolbox.water.shouldNudge(userIdle: idle > 300) {
+            showPeek(.water(toolbox.water.count, toolbox.water.goal), seconds: 6)
+        }
         // Break reminder (resets while the user is away).
         if persona.breakMinutes > 0 {
-            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
             if idle > 300 { lastBreak = now }
             if now.timeIntervalSince(lastBreak) > Double(persona.breakMinutes * 60) {
                 lastBreak = now
@@ -396,7 +427,7 @@ final class NotchModel {
 
     private var keepOpen: Bool {
         pinned || dropTargeted || dictation.isRecording
-            || (tab == .claude && !chat.input.isEmpty) || tab == .settings
+            || (tab == .claude && !chat.input.isEmpty) || tab == .settings || (tab == .toolbox && toolbox.busy)
     }
 
     func mouse(inside: Bool) {
@@ -404,7 +435,7 @@ final class NotchModel {
         if inside {
             leaveStart = nil
             if now.timeIntervalSince(lastInteraction) > 2 { lastInteraction = now; clock = now }
-            if !isOpen {
+            if !isOpen, peek?.hasButton != true {
                 if let start = hoverStart {
                     if now.timeIntervalSince(start) > persona.hoverDelay { open() }
                 } else { hoverStart = now }
@@ -425,11 +456,11 @@ final class NotchModel {
 
     func open() {
         guard !isOpen else { return }
-        peek = nil
+        if peek?.reminderText == nil { peek = nil }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { isOpen = true }
         lastInteraction = Date(); clock = lastInteraction
         if persona.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
-        if tab == .claude || tab == .settings || tab == .tools { requestKey?() }
+        if tab.needsKeyboard { requestKey?() }
     }
 
     func close() {
@@ -438,12 +469,20 @@ final class NotchModel {
         pinned = false
         leaveStart = nil
         if tab == .settings { tab = .home }
+        toolbox.reset()
         resignKey?()
     }
 
     func toggleClaude() {
         if isOpen && tab == .claude { close(); return }
         tab = .claude
+        pinned = true
+        if isOpen { requestKey?() } else { open() }
+    }
+
+    func toggleToolbox() {
+        if isOpen && tab == .toolbox { close(); return }
+        tab = .toolbox
         pinned = true
         if isOpen { requestKey?() } else { open() }
     }
@@ -502,6 +541,24 @@ final class NotchModel {
         case "get_tasks":
             let list = notes.notes.prefix(40).map { "- [\($0.done ? "x" : " ")] \($0.text)" }.joined(separator: "\n")
             return (list.isEmpty ? "No tasks." : list, tr("📝 tasks", "📝 feladatok"))
+        case "set_reminder":
+            let m = (input["minutes_from_now"] as? NSNumber)?.doubleValue ?? 0
+            guard m > 0, m <= 527_040 else { return ("Invalid time: minutes_from_now must be 0-527040.", "") }
+            let r = toolbox.reminders.add(input["text"] as? String ?? "", at: Date().addingTimeInterval(m * 60))
+            return ("Reminder set for \(r.date.formatted(date: .abbreviated, time: .shortened)): \(r.text)", "🔔 " + ReminderModel.when(r.date))
+        case "get_reminders":
+            let list = toolbox.reminders.items.map { "- \($0.date.formatted(date: .abbreviated, time: .shortened)): \($0.text)" }.joined(separator: "\n")
+            return (list.isEmpty ? "No reminders." : list, tr("🔔 reminders", "🔔 emlékeztetők"))
+        case "add_note":
+            toolbox.addScratch(input["text"] as? String ?? "")
+            return ("Added to the notes.", tr("📒 noted", "📒 felírva"))
+        case "get_notes":
+            return (toolbox.scratch.isEmpty ? "The notes are empty." : String(toolbox.scratch.prefix(20_000)), tr("📒 notes", "📒 jegyzet"))
+        case "keep_awake":
+            guard input["on"] as? Bool ?? true else { toolbox.awake.stop(); return ("Keep-awake is off.", tr("☕️ off", "☕️ ki")) }
+            let m = (input["minutes"] as? NSNumber)?.doubleValue ?? 0
+            let ok = toolbox.awake.start(minutes: m > 0 ? m : nil)
+            return (ok ? "The Mac will stay awake\(m > 0 ? " for \(QuickParse.format(m)) minutes" : " until turned off")." : "macOS refused the request.", tr("☕️ awake", "☕️ ébren"))
         case "get_listening_history":
             return (music.historySummary, tr("📊 listening history", "📊 zenei előzmények"))
         case "get_system_status":

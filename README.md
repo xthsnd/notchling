@@ -18,7 +18,7 @@ English by default, Hungarian included (⚙︎ → General → Language).
 **✨ Claude**
 - Streaming chat in the notch, model picker (Opus 5.5 / Sonnet 5.5 / Haiku 5.5)
 - Personalities (chill, hype, sarcastic, pro, poet, pirate), reply length, custom instructions
-- Tools: music control, search, timers, tasks, weather, calendar, system status, listening stats, mascot emotes
+- Tools: music control, search, timers, reminders, tasks, notes, keep-awake, weather, calendar, system status, listening stats, mascot emotes
 - Attach images, PDFs, text files – or **ask about your screen**
 - Dictation and global hotkeys
 
@@ -26,7 +26,18 @@ English by default, Hungarian included (⚙︎ → General → Language).
 
 **📅 Today / Focus** – weather (Open-Meteo), upcoming events, Mac stats, daily stats, pomodoro timer, task list
 
-**🔔 Pop-ups** – new song, charger & low battery, timer done, event in 5 minutes, break reminders, Claude replies, level-ups
+**🧰 Tools** (⌃⌥K / Ctrl+Alt+K)
+- **Quick bar:** type and press Enter
+  - `20% of 1250`, `12*(3+4)^2` – calculator
+  - `5 ft in m`, `100 usd in eur` – units and currencies (ECB rates via [frankfurter.dev](https://frankfurter.dev))
+  - `call mom in 20 min`, `18:30 dinner`, `tomorrow 9:00 gym` – reminders, with snooze
+  - `timer 10 tea`, `todo buy milk`, `note …`, `qr …`, an app's name, a web address – or just ask Claude
+- **Grab text** from anywhere on the screen, offline (macOS, Windows)
+- **Keep awake**, optionally for a limited time
+- **Color picker** (macOS, Windows), **QR code** from the clipboard, **camera mirror** (macOS, Windows)
+- Scratchpad notes, world clock, water counter with optional nudges
+
+**🔔 Pop-ups** – new song, charger & low battery, timer done, event in 5 minutes, break and custom reminders, Claude replies, level-ups
 
 **🐣 Notchi** – moods mirror the app (dancing, thinking, talking, focused, sleeping…), custom name, **color** (from album art or your own), body shape, eye style, unlockable accessories 😎🎀🧢🎧🎉👑😇, XP & levels, pet it!
 
@@ -36,6 +47,8 @@ English by default, Hungarian included (⚙︎ → General → Language).
 |---|---|
 | ⌃⌥Space | Claude chat |
 | ⌃⌥N | Open / close the notch |
+| ⌃⌥K | Tools / quick bar |
+| ⌃⌥T | Grab text from the screen (not on Linux) |
 | ⌃⌥P | Play / pause |
 | Esc | Close |
 
@@ -60,8 +73,8 @@ A cross-platform version lives in [`desktop/`](desktop) (Tauri 2: Rust + Svelte)
 
 - **Windows 10/11:** download the `.exe` (or `.msi`) installer from [Releases](https://github.com/xthsnd/notchling/releases/latest). Music works with anything that shows up in the Windows media flyout (Spotify, browsers, Media Player, …). SmartScreen may warn on first run because the installer is not code-signed: *More info → Run anyway*.
 - **Linux:** `.AppImage`, `.deb` or `.rpm` from Releases. Music works with any MPRIS player. On GNOME Wayland the island can't pin itself to the top of the screen; X11 and KDE are fine.
-- Shortcuts: **Ctrl+Alt+Space** Claude · **Ctrl+Alt+N** open/close · **Ctrl+Alt+P** play/pause.
-- Not available there: Shazam and calendar.
+- Shortcuts: **Ctrl+Alt+Space** Claude · **Ctrl+Alt+N** open/close · **Ctrl+Alt+K** tools · **Ctrl+Alt+P** play/pause.
+- Not available there: Shazam and calendar. On Linux also no text grab, color picker or mirror.
 
 Build it yourself:
 

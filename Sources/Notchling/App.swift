@@ -50,6 +50,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let dragPasteboard = NSPasteboard(name: .drag)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if let dir = ProcessInfo.processInfo.environment["NOTCHLING_SNAPSHOT"] { Snapshots.run(into: dir); return }
+        #endif
         model = NotchModel()
         panel = NotchPanel(rect: NSRect(origin: .zero, size: windowSize))
         let host = ClickThroughHostingView(rootView: NotchRootView(model: model))
@@ -98,6 +101,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if m.isOpen { m.close() } else { m.pinned = true; m.open() }
         }
         HotKey.register(id: 3, keyCode: kVK_ANSI_P) { [weak self] in self?.model.music.playPause() }
+        HotKey.register(id: 4, keyCode: kVK_ANSI_K) { [weak self] in self?.model.toggleToolbox() }
+        HotKey.register(id: 5, keyCode: kVK_ANSI_T) { [weak self] in self?.model.toolbox.grabText() }
     }
 
     private func layoutPanel() {
@@ -148,6 +153,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: tr("Open Notchling  (⌃⌥N)", "Notchling megnyitása  (⌃⌥N)"), action: #selector(openPinned), keyEquivalent: "").target = self
         menu.addItem(withTitle: tr("Claude chat  (⌃⌥Space)", "Claude chat  (⌃⌥Space)"), action: #selector(openClaude), keyEquivalent: "").target = self
         menu.addItem(withTitle: tr("Ask about my screen", "Kérdezz a képernyőmről"), action: #selector(askScreen), keyEquivalent: "").target = self
+        menu.addItem(withTitle: tr("Tools  (⌃⌥K)", "Eszköztár  (⌃⌥K)"), action: #selector(openToolbox), keyEquivalent: "").target = self
+        menu.addItem(withTitle: tr("Grab text from screen  (⌃⌥T)", "Szöveg kimásolása a képernyőről  (⌃⌥T)"), action: #selector(grabText), keyEquivalent: "").target = self
         menu.addItem(withTitle: tr("Shelf", "Polc"), action: #selector(openShelf), keyEquivalent: "").target = self
         menu.addItem(withTitle: tr("Today", "Ma"), action: #selector(openTools), keyEquivalent: "").target = self
         menu.addItem(withTitle: tr("Settings…", "Beállítások…"), action: #selector(openSettings), keyEquivalent: ",").target = self
@@ -156,6 +163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func askScreen() { model.askAboutScreen(); model.open() }
+    @objc private func openToolbox() { model.toggleToolbox() }
+    @objc private func grabText() { model.toolbox.grabText() }
     @objc private func openSettings() { model.pinned = true; model.tab = .settings; model.open() }
     @objc private func openPinned() { model.pinned = true; model.open() }
     @objc private func openClaude() { model.toggleClaude() }

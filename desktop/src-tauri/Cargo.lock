@@ -2370,9 +2370,10 @@ dependencies = [
 
 [[package]]
 name = "notchling"
-version = "3.0.0"
+version = "4.0.0"
 dependencies = [
  "base64 0.22.1",
+ "dbus",
  "keyring",
  "mpris",
  "serde",

@@ -8,7 +8,7 @@ on:
       tag:
         description: 'Release tag to attach the installers to'
         required: true
-        default: 'v3.0.0'
+        default: 'v4.0.0'
 
 permissions:
   contents: write

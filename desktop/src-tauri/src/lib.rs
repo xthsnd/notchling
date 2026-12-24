@@ -3,7 +3,11 @@
 //! "island" inside it is drawn by the web UI; everything outside the island is
 //! click-through, decided by polling the cursor against the island's rectangle.
 
+mod apps;
+mod awake;
 mod media;
+#[cfg(windows)]
+mod ocr;
 mod secrets;
 mod sys;
 
@@ -145,6 +149,61 @@ fn copy_text(app: AppHandle, state: tauri::State<Shared>, text: String) -> Resul
 }
 
 #[tauri::command]
+fn clipboard_text(app: AppHandle) -> Option<String> {
+    app.clipboard().read_text().ok()
+}
+
+#[tauri::command]
+fn platform() -> &'static str {
+    std::env::consts::OS
+}
+
+#[tauri::command]
+fn keep_awake(state: tauri::State<awake::Awake>, on: bool) -> Result<(), String> {
+    state.set(on)
+}
+
+#[tauri::command(async)]
+fn list_apps(index: tauri::State<apps::Index>) -> Vec<apps::App> {
+    apps::list(&index)
+}
+
+/// Starts an app from the last `list_apps` result (never an arbitrary path).
+#[tauri::command(async)]
+fn launch_app(app: AppHandle, index: tauri::State<apps::Index>, path: String) -> Result<(), String> {
+    if !index.0.lock().unwrap().iter().any(|a| a.path == path) {
+        return Err("unknown app".into());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app;
+        apps::launch(&path)
+    }
+    #[cfg(not(target_os = "linux"))]
+    app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Lets the user select part of the screen and returns the text in it (Windows only).
+/// `None` = cancelled.
+#[tauri::command(async)]
+fn grab_text(app: AppHandle) -> Result<Option<String>, String> {
+    #[cfg(windows)]
+    {
+        if !ocr::snip()? {
+            return Ok(None);
+        }
+        // Something other than an image was copied meanwhile: treat it as cancelled.
+        let Ok(img) = app.clipboard().read_image() else { return Ok(None) };
+        ocr::recognize(img.rgba(), img.width(), img.height()).map(Some).map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        Err("not available on this system".into())
+    }
+}
+
+#[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
 }
@@ -270,11 +329,12 @@ fn clipboard_loop(app: AppHandle) {
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Notchling  (Ctrl+Alt+N)", true, None::<&str>)?;
     let claude = MenuItem::with_id(app, "claude", "Claude chat  (Ctrl+Alt+Space)", true, None::<&str>)?;
+    let tools = MenuItem::with_id(app, "tools", "Tools  (Ctrl+Alt+K)", true, None::<&str>)?;
     let today = MenuItem::with_id(app, "today", "Today", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &claude, &today, &settings, &sep, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &claude, &tools, &today, &settings, &sep, &quit])?;
     let mut tray = TrayIconBuilder::with_id("main").tooltip("Notchling").menu(&menu).show_menu_on_left_click(true);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
@@ -295,6 +355,9 @@ pub fn run() {
         (Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space), "claude"),
         (Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyN), "toggle"),
         (Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyP), "playpause"),
+        (Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyK), "tools"),
+        #[cfg(windows)] // on many Linux desktops this opens the terminal
+        (Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyT), "grab"),
     ];
     let handler_shortcuts = shortcuts;
 
@@ -311,7 +374,7 @@ pub fn run() {
                     if let Some((_, name)) = handler_shortcuts.iter().find(|(s, _)| s == shortcut) {
                         if *name == "playpause" {
                             let _ = media::control("play_pause");
-                        } else {
+                        } else if *name != "grab" {
                             focus_window(app.clone());
                         }
                         let _ = app.emit("hotkey", name.to_string());
@@ -321,6 +384,8 @@ pub fn run() {
         )
         .manage(Shared::default())
         .manage(sys::Stats::default())
+        .manage(apps::Index::default())
+        .manage(awake::Awake::default())
         .invoke_handler(tauri::generate_handler![
             set_hit_rect,
             focus_window,
@@ -336,6 +401,12 @@ pub fn run() {
             reveal_path,
             open_url,
             copy_text,
+            clipboard_text,
+            platform,
+            keep_awake,
+            list_apps,
+            launch_app,
+            grab_text,
             quit
         ])
         .setup(move |app| {

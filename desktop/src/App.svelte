@@ -13,7 +13,9 @@
   import Chat from './components/Chat.svelte';
   import Shelf from './components/Shelf.svelte';
   import Today from './components/Today.svelte';
+  import Toolbox from './components/Toolbox.svelte';
   import Settings from './components/Settings.svelte';
+  import { box, grabText, setAwake, tickToolbox } from './lib/toolbox.svelte';
   import { tr } from './lib/i18n.svelte';
   import { chat, attachPath, refreshAuth } from './lib/claude.svelte';
   import { lyrics, lineAt, loadLyrics } from './lib/lyrics.svelte';
@@ -82,8 +84,9 @@
   function setHover(inside: boolean) {
     ui.hover = inside;
     clearTimeout(openTimer); clearTimeout(closeTimer);
-    if (inside && !ui.open) openTimer = setTimeout(() => (ui.open = true), settings.hoverDelay * 1000);
-    if (!inside && ui.open && !ui.pinned) closeTimer = setTimeout(() => close(), 220);
+    // A pop-up with a button must stay put while the cursor travels to it.
+    if (inside && !ui.open && !ui.peek?.action) openTimer = setTimeout(() => (ui.open = true), settings.hoverDelay * 1000);
+    if (!inside && ui.open && !ui.pinned && !(ui.tab === 'tools' && (box.query || box.qr || box.mirror))) closeTimer = setTimeout(() => close(), 220);
   }
   function close() { ui.open = false; ui.pinned = false; }
   function openTab(tab: Tab, pin = true) {
@@ -138,6 +141,7 @@
   let breakCounter = 0;
   function tick() {
     ui.now = Date.now();
+    tickToolbox();
     if (timer.endAt && timerRemaining() <= 0) {
       const label = timer.label;
       cancelTimer();
@@ -159,10 +163,12 @@
     unsubs.push(listen<string>('hotkey', (e) => {
       if (e.payload === 'claude') ui.open && ui.tab === 'claude' ? close() : openTab('claude');
       else if (e.payload === 'toggle') ui.open ? close() : openTab(ui.tab);
+      else if (e.payload === 'tools') ui.open && ui.tab === 'tools' ? close() : openTab('tools');
+      else if (e.payload === 'grab') grabText();
       else if (e.payload === 'playpause') flash('happy', 0.8);
     }));
     unsubs.push(listen<string>('tray', (e) => {
-      const map: Record<string, Tab> = { open: 'home', claude: 'claude', today: 'today', settings: 'settings' };
+      const map: Record<string, Tab> = { open: 'home', claude: 'claude', today: 'today', tools: 'tools', settings: 'settings' };
       openTab(map[e.payload] ?? 'home');
     }));
     unsubs.push(getCurrentWebview().onDragDropEvent((e) => {
@@ -207,9 +213,18 @@
     { id: 'claude', icon: 'sparkles', label: () => 'Claude' },
     { id: 'shelf', icon: 'inbox', label: () => tr('Shelf', 'Polc') },
     { id: 'today', icon: 'calendar', label: () => tr('Today', 'Ma') },
+    { id: 'tools', icon: 'tools', label: () => tr('Tools', 'Eszköztár') },
     { id: 'settings', icon: 'settings', label: () => tr('Settings', 'Beállítások') },
   ];
 </script>
+
+{#snippet peekAction()}
+  {#if ui.peek?.action}
+    {@const a = ui.peek.action}
+    <button class="chip" onclick={() => { a.run(); ui.peek = null; }}>{a.label}</button>
+    <button class="icon-btn" title={tr('Dismiss', 'Rendben')} onclick={() => (ui.peek = null)}><Icon name="check" size={15} /></button>
+  {/if}
+{/snippet}
 
 <div
   class="wrap"
@@ -234,6 +249,7 @@
             {/each}
           </div>
           <div class="grow"></div>
+          {#if box.awake}<button class="icon-btn" style="color:var(--tint)" title={tr('Keeping awake – click to stop', 'Ébren tartás – kattints a leállításhoz')} onclick={() => setAwake(false)}><Icon name="coffee" size={14} /></button>{/if}
           <span class="lvl"><Icon name="star" size={10} fill color="currentColor" /> {level()}</span>
           <button class="icon-btn" title={ui.pinned ? tr('Unpin', 'Rögzítés ki') : tr('Keep open', 'Nyitva tart')} onclick={() => (ui.pinned = !ui.pinned)}>
             {#key ui.pinned}<span class="swap" in:blurScale={{ duration: 200, scale: 0.5 }}><Icon name={ui.pinned ? 'pin' : 'unpin'} size={14} /></span>{/key}
@@ -246,9 +262,15 @@
             {:else if ui.tab === 'claude'}<Chat {mood} />
             {:else if ui.tab === 'shelf'}<Shelf />
             {:else if ui.tab === 'today'}<Today />
+            {:else if ui.tab === 'tools'}<Toolbox />
             {:else}<Settings {mood} />{/if}
           </main>
         {/key}
+        {#if ui.peek?.kind === 'remind'}
+          <div class="banner" in:blurScale={{ y: 14 }} out:blurScale={{ duration: 160, y: 10 }}>
+            <Icon name="bell" size={16} color="#ffd43b" /><b class="grow ellipsis">{ui.peek.title}</b>{@render peekAction()}
+          </div>
+        {/if}
       </div>
     {:else if ui.peek}
       {@const p = ui.peek}
@@ -264,6 +286,7 @@
           <div class="peek-title ellipsis">{p.title}</div>
           {#if p.subtitle}<div class="small muted ellipsis">{p.subtitle}</div>{/if}
         </div>
+        {@render peekAction()}
         {#if p.kind === 'track'}<Visualizer {color} playing={!!ui.media?.playing} style={settings.visualizer} />{/if}
       </div>
     {:else}
@@ -334,6 +357,8 @@
 
   .panel { position: absolute; top: 0; left: calc(50% - 350px); width: 700px; height: 410px;
     display: flex; flex-direction: column; padding: 10px 14px 14px; gap: 10px; }
+  .banner { position: absolute; left: 50%; bottom: 16px; margin-left: -210px; width: 420px; display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px 9px 15px; border-radius: 16px; background: #26262e; box-shadow: 0 10px 30px rgba(0,0,0,.6); font-size: 13px; }
   header { gap: 6px; }
   .tabs { gap: 2px; }
   .tab { position: relative; isolation: isolate; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;

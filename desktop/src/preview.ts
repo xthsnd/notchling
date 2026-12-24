@@ -6,6 +6,9 @@ mockWindows('main');
 mockIPC((cmd) => {
   if (cmd === 'system_stats') return { cpu: 0.23, memory: 0.61, uptime_minutes: 300 };
   if (cmd === 'secret_get' || cmd === 'ant_token') return null;
+  if (cmd === 'platform') return new URLSearchParams(location.search).get('os') ?? 'windows';
+  if (cmd === 'list_apps') return ['Spotify', 'Firefox', 'Notepad', 'Paint'].map((name) => ({ name, path: name }));
+  if (cmd === 'clipboard_text') return 'https://github.com/xthsnd/notchling';
   return null;
 }, { shouldMockEvents: true });
 

@@ -24,14 +24,15 @@ cat > $APP/Contents/Info.plist <<'PLIST'
   <key>CFBundleDisplayName</key><string>Notchling</string>
   <key>CFBundleExecutable</key><string>Notchling</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>3.0.0</string>
-  <key>CFBundleVersion</key><string>3</string>
+  <key>CFBundleShortVersionString</key><string>4.0.0</string>
+  <key>CFBundleVersion</key><string>4</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Notchling controls Music and Spotify and loads album artwork.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Notchling uses speech recognition for dictation.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Notchling shows your upcoming events and lets Claude read them.</string>
+  <key>NSCameraUsageDescription</key><string>Notchling shows a mirror preview. Nothing is recorded or sent.</string>
   <key>NSMicrophoneUsageDescription</key><string>Notchling uses the microphone to recognize songs and for dictation.</string>
 </dict>
 </plist>

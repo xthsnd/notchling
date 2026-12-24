@@ -245,7 +245,8 @@ struct PeekView: View {
         case .info(_, let t): return t
         case .levelUp: return tr("\(name) leveled up!", "\(name) szintet lépett!")
         case .event(let title, _): return title
-        case .reminder(let t): return t
+        case .reminder(let t), .remind(let t): return t
+        case .water: return tr("Time for a glass of water", "Ideje inni egy pohár vizet")
         case .screenshot(_, let copied):
             return copied ? tr("Screenshot copied to clipboard", "Képernyőfotó a vágólapon") : tr("Screenshot saved to the Shelf", "Képernyőfotó a polcon")
         }
@@ -260,6 +261,8 @@ struct PeekView: View {
         case .info: return ""
         case .levelUp(let l): return tr("Lvl \(l) – check out new accessories in ⚙︎", "Lvl \(l) – nézd meg az új kiegészítőket ⚙︎")
         case .event(_, let start): return tr("Starts at \(start.formatted(date: .omitted, time: .shortened))", "Kezdés: \(start.formatted(date: .omitted, time: .shortened))")
+        case .remind: return tr("Reminder", "Emlékeztető")
+        case .water(let n, let goal): return tr("\(n) of \(goal) glasses today", "Ma \(n) / \(goal) pohár")
         case .reminder: return tr("Your eyes and back will thank you", "A szemed és a hátad hálás lesz")
         case .screenshot(let url, let copied):
             return copied ? tr("Paste it anywhere with ⌘V", "Bárhová beillesztheted: ⌘V") : url.lastPathComponent
@@ -297,6 +300,12 @@ struct PeekView: View {
                 .symbolEffect(.bounce, value: peek.id)
         case .reminder:
             Image(systemName: "figure.cooldown").font(.system(size: 20)).foregroundStyle(.mint)
+        case .remind:
+            Image(systemName: "bell.fill").font(.system(size: 20)).foregroundStyle(.yellow)
+                .symbolEffect(.bounce, options: .repeating, value: peek.id)
+        case .water:
+            Image(systemName: "drop.fill").font(.system(size: 20)).foregroundStyle(.cyan)
+                .symbolEffect(.bounce, value: peek.id)
         case .screenshot(let url, _):
             ScreenshotThumb(url: url)
         }
@@ -305,6 +314,10 @@ struct PeekView: View {
     @ViewBuilder private var trailing: some View {
         if case .track = peek.kind {
             Visualizer(tint: model.look.tint, playing: model.music.isPlaying, style: model.persona.visualizer).frame(width: 22, height: 16)
+        } else if case .water = peek.kind {
+            Chip(title: tr("Done", "Megittam")) { model.toolbox.water.add(1); withAnimation { model.peek = nil } }
+        } else if case .remind(let text) = peek.kind {
+            ReminderButtons(model: model, text: text)
         }
     }
 }
@@ -359,10 +372,23 @@ struct Visualizer: View {
 
 // MARK: Open
 
+struct ReminderButtons: View {
+    var model: NotchModel
+    var text: String
+
+    var body: some View {
+        Chip(title: tr("+10 min", "+10 perc")) {
+            model.toolbox.remind(text, at: Date().addingTimeInterval(600))
+            withAnimation { model.peek = nil }
+        }
+        IconButton(icon: "checkmark", size: 11, help: tr("Dismiss", "Rendben")) { withAnimation { model.peek = nil } }
+    }
+}
+
 struct OpenContent: View {
     @Bindable var model: NotchModel
 
-    private let leftTabs: [NotchTab] = [.home, .claude, .shelf, .tools]
+    private let leftTabs: [NotchTab] = [.home, .claude, .shelf, .tools, .toolbox]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -373,6 +399,7 @@ struct OpenContent: View {
                 case .claude: ChatView(model: model, chat: model.chat)
                 case .shelf: ShelfView(model: model)
                 case .tools: ToolsView(model: model)
+                case .toolbox: ToolboxView(model: model, box: model.toolbox)
                 case .settings: SettingsView(model: model, persona: model.persona)
                 }
             }
@@ -383,14 +410,33 @@ struct OpenContent: View {
         }
         .frame(width: model.openSize.width, height: model.openSize.height)
         .foregroundStyle(.white)
+        .overlay(alignment: .bottom) {
+            if let text = model.peek?.reminderText {
+                HStack(spacing: 10) {
+                    Image(systemName: "bell.fill").foregroundStyle(.yellow)
+                    Text(text).font(.system(size: 12.5, weight: .bold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    ReminderButtons(model: model, text: text)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .frame(width: 420)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.17)).shadow(radius: 10))
+                .foregroundStyle(.white)
+                .padding(.bottom, 14)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
     }
 
     private var header: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(leftTabs, id: \.self) { t in
                 TabPill(tab: t, selected: model.tab == t) { withAnimation(.snappy) { model.tab = t } }
             }
             Spacer(minLength: model.notchSize.width + 12)
+            if model.toolbox.awake.isOn {
+                IconButton(icon: "cup.and.saucer.fill", active: true, help: tr("Keeping awake – click to stop", "Ébren tartás – kattints a leállításhoz")) { model.toolbox.awake.stop() }
+            }
             if model.timer.isActive {
                 TimelineView(.periodic(from: .now, by: 1)) { tl in
                     Label(TimerModel.format(model.timer.remaining(at: tl.date)), systemImage: "timer")
@@ -420,7 +466,7 @@ struct TabPill: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: tab.icon)
+                Image(systemName: tab.icon).symbolRenderingMode(.monochrome)
                 if selected { Text(tab.title).lineLimit(1) }
             }
             .font(.system(size: 11.5, weight: .semibold))

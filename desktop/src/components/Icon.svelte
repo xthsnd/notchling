@@ -6,6 +6,7 @@
     CloudFog, CloudDrizzle, CloudRain, CloudSnow, Snowflake, CloudLightning, Thermometer, Cpu, MemoryStick, Star, Coffee,
     Hand, Clipboard, Headphones, AlarmClock, Lock, Palette, Globe, Keyboard, RotateCcw, Power, CircleCheck, Circle,
     ChartColumn, PartyPopper, Laptop, Wind, Bot,
+    LayoutGrid, Command, Bell, Droplet, Minus, Pipette, QrCode, ScanText, Video, Languages, StickyNote, Search, AppWindow, Equal, Ruler, Banknote,
   } from '@lucide/svelte';
 
   export const ICONS = {
@@ -19,6 +20,8 @@
     star: Star, coffee: Coffee, hand: Hand, clipboard: Clipboard, headphones: Headphones, alarm: AlarmClock, lock: Lock,
     palette: Palette, globe: Globe, keyboard: Keyboard, reset: RotateCcw, power: Power, done: CircleCheck, circle: Circle,
     stats: ChartColumn, party: PartyPopper, laptop: Laptop, wind: Wind, bot: Bot,
+    tools: LayoutGrid, command: Command, bell: Bell, water: Droplet, minus: Minus, pipette: Pipette, qr: QrCode, grab: ScanText, mirror: Video,
+    translate: Languages, note: StickyNote, search: Search, app: AppWindow, equal: Equal, ruler: Ruler, money: Banknote,
   };
   export type IconName = keyof typeof ICONS;
 </script>

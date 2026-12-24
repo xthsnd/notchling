@@ -3,7 +3,7 @@ import { tr } from './i18n.svelte';
 
 // ---------- types ----------
 export type Mood = 'idle' | 'happy' | 'dancing' | 'thinking' | 'talking' | 'sleeping' | 'surprised' | 'love' | 'focused' | 'sad';
-export type Tab = 'home' | 'claude' | 'shelf' | 'today' | 'settings';
+export type Tab = 'home' | 'claude' | 'shelf' | 'today' | 'tools' | 'settings';
 export type Shape = 'blob' | 'round' | 'boxy';
 export type Eyes = 'classic' | 'cute' | 'dot';
 export type Accessory = 'none' | 'sunglasses' | 'bow' | 'beanie' | 'partyHat' | 'crown' | 'halo';
@@ -18,9 +18,9 @@ export interface MediaInfo {
 export interface Task { id: string; text: string; done: boolean; doneAt?: number }
 export interface ShelfFile { path: string; name: string; size: number }
 export interface Clip { id: string; text: string; pinned: boolean; at: number }
-export type PeekKind = 'track' | 'timer' | 'claude' | 'info' | 'levelUp' | 'break';
+export type PeekKind = 'track' | 'timer' | 'claude' | 'info' | 'levelUp' | 'break' | 'remind' | 'water' | 'grab';
 import type { IconName } from '../components/Icon.svelte';
-export interface Peek { kind: PeekKind; title: string; subtitle?: string; icon?: IconName }
+export interface Peek { kind: PeekKind; title: string; subtitle?: string; icon?: IconName; action?: { label: string; run: () => void } }
 
 export const ACCESSORIES: { id: Accessory; level: number; en: string; hu: string }[] = [
   { id: 'none', level: 1, en: 'None', hu: 'Semmi' },
@@ -64,6 +64,8 @@ const defaults = {
   clipboardHistory: true,
   sounds: true,
   breakMinutes: 0,
+  waterGoal: 8,
+  waterEvery: 0,
   welcomed: false,
   performance: 'auto' as 'auto' | 'full' | 'lite',
 };

@@ -73,7 +73,7 @@
       </button>
     {/each}
     <div class="grow"></div>
-    <div class="tiny faint" style="padding-left:10px">Notchling 3.0</div>
+    <div class="tiny faint" style="padding-left:10px">Notchling 4.0</div>
   </nav>
 
   <div class="content">
@@ -173,6 +173,10 @@
             <option value={0}>{tr('Off', 'Ki')}</option><option value={30}>30 min</option><option value={45}>45 min</option><option value={60}>60 min</option><option value={90}>90 min</option>
           </select>
         </label>
+        <div class="line"><span>{tr('Water reminder', 'Vízivás-emlékeztető')}</span>
+          <div class="row"><input type="number" min="1" max="20" bind:value={settings.waterGoal} style="width:52px" /><span class="tiny muted">{tr('glasses', 'pohár')}</span>
+            <select bind:value={settings.waterEvery} style="width:110px"><option value={0}>{tr('Off', 'Ki')}</option>{#each [30, 60, 90, 120] as m}<option value={m}>{m} min</option>{/each}</select></div>
+        </div>
         <div class="line"><span>{tr('Performance', 'Teljesítmény')}</span>
           <div class="seg">
             <button class:on={settings.performance === 'auto'} onclick={() => (settings.performance = 'auto')}>{tr('Auto', 'Auto')}</button>
@@ -185,8 +189,8 @@
         <label class="line"><span>{tr('Clipboard history', 'Vágólap-előzmények')}</span><input type="checkbox" class="toggle" bind:checked={settings.clipboardHistory} /></label>
         <label class="line"><span>{tr('Sounds', 'Hangok')}</span><input type="checkbox" class="toggle" bind:checked={settings.sounds} /></label>
         <label class="line"><span>{tr('Launch at login', 'Indítás bejelentkezéskor')}</span><input type="checkbox" class="toggle" checked={autostart} onchange={toggleAutostart} /></label>
-        <div class="tiny faint">{tr('Shortcuts: Ctrl+Alt+Space Claude · Ctrl+Alt+N open/close · Ctrl+Alt+P play/pause · Esc close',
-          'Gyorsbillentyűk: Ctrl+Alt+Space Claude · Ctrl+Alt+N nyit/zár · Ctrl+Alt+P lejátszás/szünet · Esc bezár')}</div>
+        <div class="tiny faint">{tr('Shortcuts: Ctrl+Alt+Space Claude · Ctrl+Alt+N open/close · Ctrl+Alt+K tools · Ctrl+Alt+P play/pause · Esc close',
+          'Gyorsbillentyűk: Ctrl+Alt+Space Claude · Ctrl+Alt+N nyit/zár · Ctrl+Alt+K eszköztár · Ctrl+Alt+P lejátszás/szünet · Esc bezár')}</div>
         <div class="row" style="justify-content:space-between">
           <button class="chip" onclick={() => (settings.xp = 0)}><Icon name="reset" size={11} /> {tr(`Reset ${settings.name}'s XP`, `${settings.name} XP nullázása`)}</button>
           <button class="chip" onclick={() => invoke('quit')}><Icon name="power" size={11} /> {tr('Quit Notchling', 'Kilépés')}</button>

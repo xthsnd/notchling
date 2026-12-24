@@ -27,7 +27,7 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
                 Spacer()
-                Text("Notchling 3.0").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.3)).padding(.leading, 10)
+                Text("Notchling 4.0").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.3)).padding(.leading, 10)
             }
             .frame(width: 128)
 
@@ -37,7 +37,7 @@ struct SettingsView: View {
                     case 0: NotchiSettings(model: model, persona: persona)
                     case 1: ClaudeSettings(persona: persona)
                     case 2: MusicSettings(model: model, persona: persona)
-                    case 3: AlertSettings(persona: persona)
+                    case 3: AlertSettings(persona: persona, water: model.toolbox.water)
                     default: GeneralSettings(model: model, persona: persona)
                     }
                 }
@@ -211,6 +211,7 @@ private struct MusicSettings: View {
 
 private struct AlertSettings: View {
     @Bindable var persona: Persona
+    @Bindable var water: WaterModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -223,6 +224,14 @@ private struct AlertSettings: View {
                     Text("45 min").tag(45)
                     Text("60 min").tag(60)
                     Text("90 min").tag(90)
+                }
+                .labelsHidden().frame(width: 120)
+            }
+            Row(title: tr("Water reminder", "Vízivás-emlékeztető")) {
+                Stepper(tr("\(water.goal) glasses", "\(water.goal) pohár"), value: $water.goal, in: 1...20)
+                Picker("", selection: $water.remindEvery) {
+                    Text(tr("Off", "Ki")).tag(0)
+                    ForEach([30, 60, 90, 120], id: \.self) { Text("\($0) min").tag($0) }
                 }
                 .labelsHidden().frame(width: 120)
             }
@@ -273,8 +282,8 @@ private struct GeneralSettings: View {
                     do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
                     catch { launchAtLogin = SMAppService.mainApp.status == .enabled }
                 }
-            Text(tr("Shortcuts: ⌃⌥Space Claude · ⌃⌥N open/close notch · ⌃⌥P play/pause · Esc close",
-                    "Gyorsbillentyűk: ⌃⌥Space Claude · ⌃⌥N notch nyit/zár · ⌃⌥P lejátszás/szünet · Esc bezár"))
+            Text(tr("Shortcuts: ⌃⌥Space Claude · ⌃⌥N open/close notch · ⌃⌥K tools · ⌃⌥T grab text · ⌃⌥P play/pause · Esc close",
+                    "Gyorsbillentyűk: ⌃⌥Space Claude · ⌃⌥N notch nyit/zár · ⌃⌥K eszköztár · ⌃⌥T szöveg kimásolása · ⌃⌥P lejátszás/szünet · Esc bezár"))
                 .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.45))
             HStack {
                 Button(tr("Reset Notchi's XP", "Notchi XP nullázása")) { persona.xp = 0 }
